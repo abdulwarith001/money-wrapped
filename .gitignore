@@ -1,5 +1,7 @@
 # Dependencies & build output
 node_modules/
+video/
+video/
 dist/
 dist-ssr/
 *.local
