@@ -476,6 +476,9 @@ export function PersonaShareSlide({
     soundEngine.playTap();
     setDownloading(true);
     try {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
       const dataUrl = await toPng(posterRef.current, {
         pixelRatio: 3,
         cacheBust: true,
@@ -497,6 +500,10 @@ export function PersonaShareSlide({
     }
   };
 
+  const topRecipientName = analytics.topRecipients[0]?.name ?? '—';
+  const shortRecipient =
+    topRecipientName.length > 22 ? `${topRecipientName.slice(0, 21).trimEnd()}…` : topRecipientName;
+
   const statRows = [
     {
       label: 'Money Age',
@@ -512,7 +519,7 @@ export function PersonaShareSlide({
     },
     {
       label: '#1 Sent To',
-      value: analytics.topRecipients[0]?.name ?? '—',
+      value: shortRecipient,
     },
     {
       label: 'Top Category',
@@ -631,9 +638,9 @@ export function PersonaShareSlide({
             >
               <SoftRibbon color={activeTheme.accent} />
 
-              <div className="relative z-10 flex items-center gap-2 text-xs font-semibold text-neutral-500">
+              <div className="relative z-10 flex items-center gap-2 whitespace-nowrap text-xs font-semibold text-neutral-500">
                 <span
-                  className="h-2 w-2 rounded-full"
+                  className="h-2 w-2 shrink-0 rounded-full"
                   style={{ backgroundColor: activeTheme.accent }}
                 />
                 <span className="text-[#111318]">{bank.name}</span>
@@ -662,12 +669,12 @@ export function PersonaShareSlide({
                   {statRows.map((row) => (
                     <div
                       key={row.label}
-                      className="flex items-baseline justify-between gap-4 py-2"
+                      className="flex items-baseline justify-between gap-3 py-2"
                     >
-                      <span className="shrink-0 text-xs font-medium text-neutral-500">
+                      <span className="shrink-0 whitespace-nowrap text-xs font-medium text-neutral-500">
                         {row.label}
                       </span>
-                      <span className="truncate text-right text-sm font-bold tracking-tight tabular-nums text-[#111318]">
+                      <span className="shrink-0 whitespace-nowrap text-right text-sm font-bold tracking-tight tabular-nums text-[#111318]">
                         {row.value}
                       </span>
                     </div>
