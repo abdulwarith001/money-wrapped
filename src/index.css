@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Space Grotesk', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-poster: 'Anton', Impact, 'Arial Narrow', sans-serif;
+    --font-stamp: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-serif: 'Instrument Serif', Georgia, serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f5f2eb;
+    color: #0b0b0b;
+    overflow-x: hidden;
+  }
+}
+
+.font-poster {
+  font-family: var(--font-poster);
+  letter-spacing: -0.01em;
+}
+
+.font-stamp {
+  font-family: var(--font-stamp);
+  font-variant-numeric: tabular-nums;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-logo {
+  font-family: 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 36;
+}
+
+.font-display-num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Spotify Wrapped 2025 analog zine & print utilities */
+.text-outline-ink {
+  color: transparent;
+  -webkit-text-stroke: 2.2px #0b0b0b;
+}
+
+.zine-shadow-sm {
+  box-shadow: 3px 3px 0px #0b0b0b;
+}
+
+.zine-shadow {
+  box-shadow: 5px 5px 0px #0b0b0b;
+}
+
+.zine-shadow-lg {
+  box-shadow: 9px 9px 0px #0b0b0b;
+}
+
+.halftone-dots {
+  background-image: radial-gradient(rgba(11, 11, 11, 0.14) 1.25px, transparent 1.25px);
+  background-size: 9px 9px;
+}
+
+.paper-grid {
+  background-image:
+    linear-gradient(to right, rgba(11, 11, 11, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 11, 11, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.checker-strip {
+  background-image:
+    linear-gradient(45deg, #0b0b0b 25%, transparent 25%),
+    linear-gradient(-45deg, #0b0b0b 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #0b0b0b 75%),
+    linear-gradient(-45deg, transparent 75%, #0b0b0b 75%);
+  background-size: 12px 12px;
+  background-position:
+    0 0,
+    0 6px,
+    6px -6px,
+    -6px 0;
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) scale(1.03);
+  }
+}
+
+@keyframes pulseSoft {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes marqueeDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ambient-orb {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: floatSlow 9s ease-in-out infinite;
+  }
+}
+
+.ambient-orb-delayed {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pulseSoft 11s ease-in-out infinite;
+  }
+}
+
+.kinetic-marquee {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: marqueeDrift 18s linear infinite;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(11, 11, 11, 0.2);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(11, 11, 11, 0.38);
+}
