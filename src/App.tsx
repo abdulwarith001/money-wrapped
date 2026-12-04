@@ -7,6 +7,7 @@ import { UnwrappingInterstitial } from './components/UnwrappingInterstitial';
 import { UploadHero } from './components/UploadHero';
 import { WrappedStoryPlayer } from './components/WrappedStoryPlayer';
 import { computeWrappedAnalytics } from './lib/analytics/engine';
+import { trackEvent } from './lib/analytics/telemetry';
 import { buildStatementFromRows, parseStatementFile } from './lib/parsers';
 import type { BankId, ColumnMapping, ParseResult, WrappedAnalytics } from './types/statement';
 
@@ -44,6 +45,10 @@ export function App() {
   const handleParseResult = (result: ParseResult, file: File) => {
     if (result.status === 'success') {
       const computed = computeWrappedAnalytics(result.statement);
+      trackEvent('statement_unwrapped', {
+        bank: result.statement.bank.id,
+        fileType: result.statement.fileType,
+      });
       setAnalytics(computed);
       setPendingPasswordFile(null);
       setPendingMapping(null);
@@ -63,6 +68,10 @@ export function App() {
     if (result.status === 'needs_mapping') {
       const lowerName = file.name.toLowerCase();
       const fileType = lowerName.endsWith('.pdf') ? 'pdf' : lowerName.endsWith('.csv') ? 'csv' : 'xlsx';
+      trackEvent('column_mapper_opened', {
+        bank: result.detectedBank,
+        fileType,
+      });
       setPendingMapping({
         fileName: result.fileName,
         fileType,
@@ -76,6 +85,8 @@ export function App() {
       return;
     }
 
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'unknown';
+    trackEvent('parse_failed', { fileType: ext });
     setError({ message: result.message, details: result.details, diagnostics: result.diagnostics });
   };
 
@@ -114,6 +125,11 @@ export function App() {
     });
 
     if (result.status === 'success') {
+      trackEvent('statement_unwrapped', {
+        bank: result.statement.bank.id,
+        fileType: result.statement.fileType,
+        mapped: true,
+      });
       setAnalytics(computeWrappedAnalytics(result.statement));
       setPendingMapping(null);
       setError(null);

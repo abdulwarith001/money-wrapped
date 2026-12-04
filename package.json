@@ -16,6 +16,7 @@
     "lucide-react": "^0.511.0",
     "papaparse": "^5.5.3",
     "pdfjs-dist": "^5.2.133",
+    "posthog-js": "^1.457.10",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "xlsx": "^0.18.5"

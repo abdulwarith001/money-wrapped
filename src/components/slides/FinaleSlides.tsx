@@ -12,6 +12,7 @@ import {
   Fingerprint,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { trackEvent } from '../../lib/analytics/telemetry';
 import { soundEngine } from '../../lib/audio/soundEngine';
 import { formatFullDate, formatHour, formatMoney } from '../../lib/utils/format';
 import type { WrappedAnalytics } from '../../types/statement';
@@ -483,6 +484,11 @@ export function PersonaShareSlide({
       link.download = `money-wrapped-${bank.id}-${endYear}.png`;
       link.href = dataUrl;
       link.click();
+      trackEvent('poster_saved', {
+        bank: bank.id,
+        theme: activeTheme.id,
+        hideAmounts,
+      });
       setDownloaded(true);
       soundEngine.playQuizCorrect();
       setTimeout(() => setDownloaded(false), 2600);
