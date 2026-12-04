@@ -127,10 +127,21 @@ export function detectBankFromText(text: string, fileName = ''): BankId {
   if (/\buba\b/.test(headerSlice)) {
     return 'uba';
   }
-  if (headerSlice.includes('palmpay')) {
+  if (
+    sample.includes('palmpay.com') ||
+    sample.includes('support@palmpay') ||
+    sample.includes('digital finance that fits your life') ||
+    (sample.includes('transaction detail') &&
+      sample.includes('money in') &&
+      sample.includes('money out') &&
+      sample.includes('transaction id')) ||
+    sample.includes('cashbox auto save') ||
+    headerSlice.includes('palmpay') ||
+    fileName.toLowerCase().includes('palmpay')
+  ) {
     return 'palmpay';
   }
-  if (headerSlice.includes('moniepoint')) {
+  if (headerSlice.includes('moniepoint') || sample.includes('moniepoint mfb') || sample.includes('moniepoint microfinance')) {
     return 'moniepoint';
   }
   if (headerSlice.includes('first bank') || headerSlice.includes('firstbank')) {
@@ -238,7 +249,27 @@ export interface ParsedDateResult {
   hasTime: boolean;
 }
 
-export function parseDate(raw: unknown): ParsedDateResult | null {
+/**
+ * Inspects a list of raw date strings from one statement to determine whether
+ * ambiguous numeric dates (e.g. 01/04/2025) are MM/DD/YYYY (US/PalmPay) or DD/MM/YYYY (NG/UK/EU).
+ */
+export function detectPreferMDY(samples: string[]): boolean {
+  let mdyEvidence = 0;
+  let dmyEvidence = 0;
+
+  for (const raw of samples) {
+    const m = raw.match(/(?:^|\s)(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+    if (!m) continue;
+    const first = Number.parseInt(m[1], 10);
+    const second = Number.parseInt(m[2], 10);
+    if (first > 12 && second <= 12) dmyEvidence++;
+    else if (second > 12 && first <= 12) mdyEvidence++;
+  }
+
+  return mdyEvidence > dmyEvidence;
+}
+
+export function parseDate(raw: unknown, preferMDY = false): ParsedDateResult | null {
   if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
     const hasTime = raw.getHours() !== 0 || raw.getMinutes() !== 0 || raw.getSeconds() !== 0;
     return { date: raw, hasTime };
@@ -320,23 +351,35 @@ export function parseDate(raw: unknown): ParsedDateResult | null {
     }
   }
 
-  // 5. DD/MM/YYYY or DD/MM/YY or DD-MM-YYYY (Nigerian/UK standard, with MM/DD fallback when middle > 12)
+  // 5. DD/MM/YYYY or MM/DD/YYYY (auto-guided by preferMDY, with unambiguous >12 override)
   const dmyNum = str.match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
   if (dmyNum) {
-    let first = Number.parseInt(dmyNum[1], 10);
-    let second = Number.parseInt(dmyNum[2], 10);
+    const first = Number.parseInt(dmyNum[1], 10);
+    const second = Number.parseInt(dmyNum[2], 10);
     let year = Number.parseInt(dmyNum[3], 10);
     if (year < 100) year += 2000;
 
-    // If second > 12, it must be MM/DD/YYYY
+    let day: number;
+    let month: number;
+
     if (second > 12 && first <= 12) {
-      const tmp = first;
-      first = second;
-      second = tmp;
+      // Unambiguously MM/DD/YYYY
+      month = first - 1;
+      day = second;
+    } else if (first > 12 && second <= 12) {
+      // Unambiguously DD/MM/YYYY
+      day = first;
+      month = second - 1;
+    } else if (preferMDY) {
+      month = first - 1;
+      day = second;
+    } else {
+      day = first;
+      month = second - 1;
     }
-    const month = second - 1;
-    if (month >= 0 && month <= 11 && first >= 1 && first <= 31 && year >= 1990 && year <= 2100) {
-      return { date: new Date(year, month, first, hours, minutes, seconds), hasTime };
+
+    if (month >= 0 && month <= 11 && day >= 1 && day <= 31 && year >= 1990 && year <= 2100) {
+      return { date: new Date(year, month, day, hours, minutes, seconds), hasTime };
     }
   }
 
@@ -354,9 +397,9 @@ export function cleanCounterparty(description: string, explicitCounterparty?: st
   const desc = description.trim().replace(/\s+/g, ' ');
   if (!desc) return 'Unknown';
 
-  // OPay patterns: "Transfer to JOHN DOE", "Transfer from JANE DOE", "Auto-save to OWealth"
+  // Transfer patterns: "Transfer to JOHN DOE", "Send to JANE DOE", "Send - JANE DOE", "Received from ..."
   const transferMatch = desc.match(
-    /(?:transfer\s+(?:to|from)|sent\s+to|received\s+from|nip\s+(?:transfer\s+)?(?:to|from)|trf\s+(?:to|from)|inward\s+transfer\s+from|outward\s+transfer\s+to)\s+([A-Za-z0-9 .&'-]{2,45})/i
+    /(?:transfer\s+(?:to|from)|sent\s+to|send\s+to|send\s*-\s*|received\s+from|nip\s+(?:transfer\s+)?(?:to|from)|trf\s+(?:to|from)|inward\s+transfer\s+from|outward\s+transfer\s+to)\s+([A-Za-z0-9 .&'()-]{2,48})/i
   );
   if (transferMatch) {
     const candidate = transferMatch[1]

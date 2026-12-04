@@ -86,7 +86,7 @@ export type ParseResult =
       currency: string;
       currencySymbol: string;
     }
-  | { status: 'error'; message: string; details?: string };
+  | { status: 'error'; message: string; details?: string; diagnostics?: string };
 
 export interface MonthlyBucket {
   key: string; // YYYY-MM

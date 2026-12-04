@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, Lock, Upload } from 'lucide-react';
+import { AlertCircle, Check, Copy, Lock, MessageCircle, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { soundEngine } from '../lib/audio/soundEngine';
 
 interface UploadHeroProps {
   isLoading: boolean;
-  error: { message: string; details?: string } | null;
+  error: { message: string; details?: string; diagnostics?: string } | null;
   onFileSelect: (file: File) => void;
   onDismissError: () => void;
 }
@@ -29,6 +29,7 @@ export function UploadHero({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [copiedDiag, setCopiedDiag] = useState(false);
   const [bars, setBars] = useState<number[]>(INITIAL_BARS);
   const dragDepth = useRef(0);
 
@@ -214,11 +215,47 @@ export function UploadHero({
               <div className="flex-1">
                 <p className="font-bold">{error.message}</p>
                 {error.details && <p className="mt-0.5 text-red-700">{error.details}</p>}
+                {error.diagnostics && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <a
+                      href={`https://wa.me/2348147801152?text=${encodeURIComponent(
+                        `Hi! My bank statement didn't parse on Money Wrapped. Here is the anonymized layout (no personal data):\n\n${error.diagnostics}`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-3 py-1 text-[11px] font-bold text-[#D9FF2E] transition-opacity hover:opacity-90"
+                    >
+                      <MessageCircle className="h-3 w-3" />
+                      <span>Send layout on WhatsApp</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(error.diagnostics ?? '');
+                        setCopiedDiag(true);
+                        window.setTimeout(() => setCopiedDiag(false), 2000);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-800 transition-colors hover:bg-red-100"
+                    >
+                      {copiedDiag ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-600" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Copy layout</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
                 onClick={onDismissError}
-                className="font-bold text-red-700 underline underline-offset-2"
+                className="cursor-pointer font-bold text-red-700 underline underline-offset-2"
               >
                 Dismiss
               </button>
@@ -255,6 +292,9 @@ export function UploadHero({
                   <p>
                     <strong className="text-[#A6161B]">UBA:</strong> Request <strong>PDF</strong> via Leo or UBA Mobile — password-locked PDFs unlock right in-browser.
                   </p>
+                  <p>
+                    <strong className="text-[#5024C4]">PalmPay:</strong> Me → Statement → select date range → download <strong>PDF</strong>.
+                  </p>
                 </div>
               </motion.div>
             )}
@@ -275,7 +315,11 @@ export function UploadHero({
               <span className="h-2 w-2 rounded-full bg-[#D61F26]" />
               UBA
             </span>
-            <span className="text-neutral-400">+ any CSV / XLSX</span>
+            <span className="inline-flex items-center gap-1.5 font-bold text-[#111318]">
+              <span className="h-2 w-2 rounded-full bg-[#6C3CE9]" />
+              PalmPay
+            </span>
+            <span className="text-neutral-400">+ any CSV / XLSX / PDF</span>
           </div>
         </div>
 

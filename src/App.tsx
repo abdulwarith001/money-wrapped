@@ -14,7 +14,7 @@ type ViewMode = 'upload' | 'unwrapping' | 'wrapped' | 'breakdown';
 
 interface PendingMappingState {
   fileName: string;
-  fileType: 'csv' | 'xlsx';
+  fileType: 'pdf' | 'csv' | 'xlsx';
   headers: string[];
   previewRows: string[][];
   allRows: string[][];
@@ -26,7 +26,7 @@ interface PendingMappingState {
 export function App() {
   const [view, setView] = useState<ViewMode>('upload');
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<{ message: string; details?: string } | null>(null);
+  const [error, setError] = useState<{ message: string; details?: string; diagnostics?: string } | null>(null);
   const [analytics, setAnalytics] = useState<WrappedAnalytics | null>(null);
   const [hideAmounts, setHideAmounts] = useState(false);
 
@@ -61,7 +61,8 @@ export function App() {
     }
 
     if (result.status === 'needs_mapping') {
-      const fileType = file.name.toLowerCase().endsWith('.csv') ? 'csv' : 'xlsx';
+      const lowerName = file.name.toLowerCase();
+      const fileType = lowerName.endsWith('.pdf') ? 'pdf' : lowerName.endsWith('.csv') ? 'csv' : 'xlsx';
       setPendingMapping({
         fileName: result.fileName,
         fileType,
@@ -75,7 +76,7 @@ export function App() {
       return;
     }
 
-    setError({ message: result.message, details: result.details });
+    setError({ message: result.message, details: result.details, diagnostics: result.diagnostics });
   };
 
   const handleFileSelect = async (file: File) => {
@@ -119,7 +120,7 @@ export function App() {
       setView('unwrapping');
     } else if (result.status === 'error') {
       setPendingMapping(null);
-      setError({ message: result.message, details: result.details });
+      setError({ message: result.message, details: result.details, diagnostics: result.diagnostics });
     }
   };
 

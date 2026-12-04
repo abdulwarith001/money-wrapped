@@ -49,7 +49,7 @@ function toMonthKey(d: Date): string {
 
 function isSelfTransfer(counterparty: string, description: string, accountName?: string): boolean {
   if (
-    /\b(transfer\s+to\s+self|self\s+transfer|to\s+self|auto-?save\s+to\s+owealth|withdrawal\s+and\s+payment)\b/i.test(
+    /\b(transfer\s+to\s+self|self\s+transfer|to\s+self|auto-?save\s+to\s+owealth|withdrawal\s+and\s+payment|cashbox\s+(?:auto\s+)?save|cashbox\s+withdraw|spend\s*&\s*save)\b/i.test(
       description
     )
   ) {

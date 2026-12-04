@@ -14,6 +14,7 @@ import {
   cleanCounterparty,
   detectBankFromText,
   detectCurrency,
+  detectPreferMDY,
   parseAmount,
   parseDate,
 } from './normalizer';
@@ -183,18 +184,22 @@ export function buildStatementFromRows(params: {
   currency: string;
   currencySymbol: string;
   fileName: string;
-  fileType: 'csv' | 'xlsx';
+  fileType: 'pdf' | 'csv' | 'xlsx';
   accountName?: string;
 }): ParseResult {
   const { rows, mapping, bankId, currency, currencySymbol, fileName, fileType, accountName } = params;
   const transactions: Transaction[] = [];
   let skippedRows = 0;
 
+  const preferMDY = detectPreferMDY(
+    rows.map((r) => String(r?.[mapping.dateIndex] ?? '').trim()).filter(Boolean)
+  );
+
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     if (!row || row.every((c) => !String(c ?? '').trim())) continue;
 
-    const parsedDate = parseDate(row[mapping.dateIndex]);
+    const parsedDate = parseDate(row[mapping.dateIndex], preferMDY);
     if (!parsedDate) {
       skippedRows++;
       continue;

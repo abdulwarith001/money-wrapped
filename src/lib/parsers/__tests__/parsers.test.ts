@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: { workerSrc: '' }, getDocument: vi.fn() }));
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '' }));
+
 import { buildCashflowQuizOptions } from '../../../components/slides/IntroFlowSlides';
 import { computeWrappedAnalytics } from '../../analytics/engine';
+import { detectBankFromText } from '../normalizer';
+import { extractTransactionsFromVisualRows, type VisualRow } from '../pdfParser';
 import { parseCsvText } from '../spreadsheetParser';
 
 describe('OPay, Kuda & Universal Statement Parsers', () => {
@@ -185,5 +191,69 @@ describe('OPay, Kuda & Universal Statement Parsers', () => {
 
     const res = parseCsvText(weirdCsv, 'mystery_bank.csv');
     expect(res.status).toBe('needs_mapping');
+  });
+
+  it('universally parses Credit-before-Debit PDFs with no Balance column, comma-less amounts, and MM/DD/YYYY dates (PalmPay layout)', () => {
+    const makeRow = (page: number, y: number, cells: Array<[number, string]>): VisualRow => ({
+      page,
+      y,
+      cells: cells.map(([x, str]) => ({ x, y, width: str.length * 5, str })),
+      text: cells.map(([, str]) => str).join(' '),
+    });
+
+    const rows: VisualRow[] = [
+      makeRow(1, 610, [
+        [28, 'Transaction Date'],
+        [140, 'Transaction Detail'],
+        [255, 'Money In (NGN)'],
+        [372, 'Money Out (NGN)'],
+        [480, 'Transaction ID'],
+      ]),
+      makeRow(1, 580, [
+        [28, '12/04/2026 04:01:34 PM'],
+        [140, 'Top up Airtime'],
+        [372, '0.00'],
+        [480, '133ey1t87000'],
+      ]),
+      makeRow(1, 550, [
+        [28, '01/09/2025 02:11:03 PM'],
+        [140, 'Send to OLAYINKA'],
+        [372, '-8000.00'],
+        [480, '032f8q11ab603'],
+      ]),
+      makeRow(1, 540, [[140, 'ELIZABETH OYEDELE']]),
+      makeRow(1, 510, [
+        [28, '01/02/2025 03:31:35 PM'],
+        [140, 'Interbank transfer'],
+        [255, '+40000.00'],
+        [480, '602evv39db0a'],
+      ]),
+      makeRow(1, 480, [
+        [28, '11/25/2021 10:42:12 AM'],
+        [140, 'Top up Airtime'],
+        [372, '-100.00'],
+        [480, '130sjhoy201'],
+      ]),
+    ];
+
+    expect(detectBankFromText(rows[0].text)).toBe('palmpay');
+    const { transactions, skippedRows } = extractTransactionsFromVisualRows(rows, 'palmpay');
+
+    expect(skippedRows).toBe(1);
+    expect(transactions).toHaveLength(3);
+
+    expect(transactions[0].date.getFullYear()).toBe(2025);
+    expect(transactions[0].date.getMonth()).toBe(0);
+    expect(transactions[0].date.getDate()).toBe(9);
+    expect(transactions[0].type).toBe('debit');
+    expect(transactions[0].amount).toBe(8000);
+    expect(transactions[0].counterparty).toBe('Olayinka Elizabeth Oyedele');
+
+    expect(transactions[1].type).toBe('credit');
+    expect(transactions[1].amount).toBe(40000);
+
+    expect(transactions[2].date.getFullYear()).toBe(2021);
+    expect(transactions[2].date.getMonth()).toBe(10);
+    expect(transactions[2].date.getDate()).toBe(25);
   });
 });
