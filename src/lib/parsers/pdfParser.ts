@@ -1,3 +1,4 @@
+import './pdfPolyfills';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import type {
@@ -1069,11 +1070,71 @@ function buildAnonymizedPdfDiagnostics(rows: VisualRow[], bankId: BankId, numPag
   return `MoneyWrapped Layout Report | type=pdf | pages=${numPages} | detectedBank=${bankId} | totalRows=${rows.length} | header=[${safeHeaders}]`;
 }
 
+async function readFileAsUint8Array(file: File): Promise<Uint8Array> {
+  if (typeof file.arrayBuffer === 'function') {
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  return new Promise<Uint8Array>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read file'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+/**
+ * Reads page text items using `streamTextContent().getReader()` so older iOS Safari/WebKit (< 18)
+ * never hits `for await (const x of readableStream)` inside `page.getTextContent()`.
+ */
+async function readPageTextItems(
+  page: Awaited<ReturnType<pdfjsLib.PDFDocumentProxy['getPage']>>
+): Promise<PositionedItem[]> {
+  const items: PositionedItem[] = [];
+
+  const pushRawItems = (rawItems: readonly unknown[]) => {
+    for (let idx = 0; idx < rawItems.length; idx++) {
+      const rawItem = rawItems[idx] as { str?: string; transform?: number[]; width?: number };
+      if (!rawItem || typeof rawItem.str !== 'string' || !rawItem.str.trim() || !rawItem.transform) {
+        continue;
+      }
+      items.push({
+        str: rawItem.str,
+        x: rawItem.transform[4],
+        y: rawItem.transform[5],
+        width: rawItem.width ?? 0,
+      });
+    }
+  };
+
+  if (typeof page.streamTextContent === 'function') {
+    const stream = page.streamTextContent();
+    if (stream && typeof stream.getReader === 'function') {
+      const reader = stream.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value && Array.isArray(value.items)) {
+            pushRawItems(value.items);
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      return items;
+    }
+  }
+
+  const textContent = await page.getTextContent();
+  pushRawItems(textContent.items);
+  return items;
+}
+
 export async function parsePdfFile(file: File, password?: string): Promise<ParseResult> {
   try {
-    const buffer = await file.arrayBuffer();
+    const data = await readFileAsUint8Array(file);
     const loadingTask = pdfjsLib.getDocument({
-      data: new Uint8Array(buffer),
+      data,
       password,
     });
 
@@ -1083,19 +1144,7 @@ export async function parsePdfFile(file: File, password?: string): Promise<Parse
 
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
       const page = await pdf.getPage(pageNum);
-      const textContent = await page.getTextContent();
-      const items: PositionedItem[] = [];
-
-      for (const rawItem of textContent.items) {
-        if (!('str' in rawItem) || !rawItem.str.trim()) continue;
-        const transform = rawItem.transform;
-        items.push({
-          str: rawItem.str,
-          x: transform[4],
-          y: transform[5],
-          width: rawItem.width,
-        });
-      }
+      const items = await readPageTextItems(page);
 
       const pageRows = groupIntoVisualRows(items, pageNum);
       allRows.push(...pageRows);

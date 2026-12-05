@@ -5,9 +5,9 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   optimizeDeps: {
-    include: ['pdfjs-dist'],
+    include: ['pdfjs-dist/legacy/build/pdf.mjs'],
   },
   build: {
-    target: 'esnext',
+    target: ['es2020', 'safari15'],
   },
 });
